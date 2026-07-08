@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LIVP 转 JPG — 建筑师工具集合</title>
+  <link rel="stylesheet" href="../../assets/css/common.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <div class="tool-header">
+      <a href="../../index.html" class="back-link">← 返回工具列表</a>
+      <span class="tool-title">LIVP 转 JPG</span>
+    </div>
+
+    <div class="tool-body">
+      <!-- 上传区域（始终可见） -->
+      <div class="drop-zone" id="dropZone">
+        <div class="title">选择或拖拽 LIVP 文件（支持批量）</div>
+        <div class="hint">支持 Apple 实况照片 .livp 格式，可一次选多个</div>
+      </div>
+      <input type="file" id="fileInput" accept=".livp" multiple hidden>
+
+      <!-- 文件列表 -->
+      <div class="file-list-section" id="fileListSection" style="display: none;">
+        <div class="file-list-header">
+          <span class="summary">已选择 <span class="count" id="fileCount">0</span> 个文件，共 <span id="totalSize">0 B</span></span>
+          <button class="btn btn-secondary" id="btnClearAll" style="font-size:12px;padding:4px 12px;">清空列表</button>
+        </div>
+        <div id="fileList"></div>
+        <div class="process-bar">
+          <button class="btn btn-primary" id="btnProcessAll">开始转换全部</button>
+          <span style="font-size:12px;color:var(--color-text-light);" id="processHint"></span>
+        </div>
+      </div>
+
+      <!-- 结果区域 -->
+      <div class="result-section" id="resultSection" style="display: none;">
+        <div class="section-title">
+          转换结果 <span class="badge" id="resultBadge"></span>
+        </div>
+        <div id="resultList"></div>
+        <div class="action-bar">
+          <button class="btn btn-primary" id="btnDownloadAll">下载全部 JPG</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../../assets/js/common.js"></script>
+  <script src="main.js"></script>
+  <script>
+    (() => {
+      const dropZone = document.getElementById('dropZone');
+      const fileInput = document.getElementById('fileInput');
+      const fileListSection = document.getElementById('fileListSection');
+      const fileCount = document.getElementById('fileCount');
+      const totalSize = document.getElementById('totalSize');
+      const fileList = document.getElementById('fileList');
+      const btnClearAll = document.getElementById('btnClearAll');
+      const btnProcessAll = document.getElementById('btnProcessAll');
+      const processHint = document.getElementById('processHint');
+      const resultSection = document.getElementById('resultSection');
+      const resultBadge = document.getElementById('resultBadge');
+      const resultList = document.getElementById('resultList');
+      const btnDownloadAll = document.getElementById('btnDownloadAll');
+
+      // 文件队列：{ file, status:'pending'|'processing'|'done'|'error', images:[], error:'' }
+      let fileQueue = [];
+      // 所有成功提取的结果：{ sourceName, images }
+      let allResults = [];
+
+      // === 文件添加 ===
+      dropZone.addEventListener('click', () => fileInput.click());
+
+      dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('drag-over');
+      });
+      dropZone.addEventListener('dragleave', () => {
+        dropZone.classList.remove('drag-over');
+      });
+      dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('drag-over');
+        addFiles([...e.dataTransfer.files]);
+      });
+
+      fileInput.addEventListener('change', () => {
+        addFiles([...fileInput.files]);
+        fileInput.value = '';
+      });
+
+      function addFiles(files) {
+        const livpFiles = files.filter(f => f.name.toLowerCase().endsWith('.livp'));
+        if (livpFiles.length === 0) {
+          ArchTools.showToast('请选择 .livp 格式的文件', 'warning');
+          return;
+        }
+        if (livpFiles.length < files.length) {
+          ArchTools.showToast(`已过滤 ${files.length - livpFiles.length} 个非 .livp 文件`, 'warning');
+        }
+
+        const newEntries = livpFiles.map(file => ({
+          file,
+          status: 'pending',
+          images: [],
+          error: '',
+        }));
+
+        fileQueue = [...fileQueue, ...newEntries];
+        renderFileList();
+      }
+
+      // === 文件列表渲染 ===
+      function renderFileList() {
+        if (fileQueue.length === 0) {
+          fileListSection.style.display = 'none';
+          dropZone.style.display = '';
+          return;
+        }
+
+        fileListSection.style.display = 'block';
+        fileCount.textContent = fileQueue.length;
+
+        const total = fileQueue.reduce((sum, item) => sum + item.file.size, 0);
+        totalSize.textContent = formatSize(total);
+
+        fileList.innerHTML = '';
+        fileQueue.forEach((item, index) => {
+          const row = document.createElement('div');
+          row.className = 'file-item';
+
+          // 状态图标
+          const statusIcon = document.createElement('span');
+          statusIcon.className = 'status-icon';
+          if (item.status === 'pending') {
+            statusIcon.textContent = '○';
+            statusIcon.classList.add('pending');
+          } else if (item.status === 'processing') {
+            statusIcon.textContent = '◌';
+            statusIcon.classList.add('processing');
+          } else if (item.status === 'done') {
+            statusIcon.textContent = '✓';
+            statusIcon.classList.add('done');
+          } else if (item.status === 'error') {
+            statusIcon.textContent = '✗';
+            statusIcon.classList.add('error');
+          }
+          row.appendChild(statusIcon);
+
+          // 文件信息
+          const detail = document.createElement('div');
+          detail.className = 'file-detail';
+          detail.innerHTML = `
+            <div class="file-name">${escapeHtml(item.file.name)}</div>
+            <div class="file-meta">
+              ${formatSize(item.file.size)}
+              ${item.status === 'done' ? ` · 找到 ${item.images.length} 张~` : ''}
+              ${item.status === 'error' ? ` · <span class="error-msg">${escapeHtml(item.error)}</span>` : ''}
+              ${item.status === 'pending' ? ' · 排队中…' : ''}
+              ${item.status === 'processing' ? ' · 啾啾解析中…' : ''}
+            </div>
+          `;
+          row.appendChild(detail);
+
+          // 删除按钮（处理中的不能删）
+          if (item.status !== 'processing') {
+            const btnRemove = document.createElement('button');
+            btnRemove.className = 'btn-remove';
+            btnRemove.textContent = '✕';
+            btnRemove.title = '移除';
+            btnRemove.addEventListener('click', () => {
+              fileQueue.splice(index, 1);
+              // 同步清理已提取结果
+              rebuildResults();
+              renderFileList();
+              if (fileQueue.length === 0) resetAll();
+            });
+            row.appendChild(btnRemove);
+          }
+
+          fileList.appendChild(row);
+        });
+
+        // 按钮状态
+        const hasPending = fileQueue.some(item => item.status === 'pending');
+        const hasProcessing = fileQueue.some(item => item.status === 'processing');
+        btnProcessAll.disabled = !hasPending || hasProcessing;
+        processHint.textContent = hasProcessing ? '正在处理中…' : '';
+      }
+
+      // === 批量处理 ===
+      btnProcessAll.addEventListener('click', async () => {
+        const pendingItems = fileQueue.filter(item => item.status === 'pending');
+        if (pendingItems.length === 0) return;
+
+        btnProcessAll.disabled = true;
+        resultSection.style.display = 'none';
+
+        const pendingFiles = pendingItems.map(item => item.file);
+
+        await LivpConverter.parseMultiple(pendingFiles, (index, total, result, error) => {
+          // 找到对应的队列项
+          const fileName = result ? result.sourceName : error.sourceName;
+          const item = fileQueue.find(q => q.file.name === fileName && q.status === 'pending');
+          if (!item) return;
+
+          if (result) {
+            item.status = 'done';
+            item.images = result.images;
+          } else {
+            item.status = 'error';
+            item.error = error.error;
+          }
+          renderFileList();
+        });
+
+        btnProcessAll.disabled = false;
+        processHint.textContent = '';
+        rebuildResults();
+        renderResults();
+      });
+
+      function rebuildResults() {
+        allResults = fileQueue
+          .filter(item => item.status === 'done' && item.images.length > 0)
+          .map(item => ({ sourceName: item.file.name, images: item.images }));
+      }
+
+      // === 结果渲染 ===
+      function renderResults() {
+        if (allResults.length === 0) {
+          resultSection.style.display = 'none';
+          return;
+        }
+
+        const totalImages = allResults.reduce((sum, r) => sum + r.images.length, 0);
+        resultBadge.textContent = `${allResults.length} 个文件 · ${totalImages} 张图片`;
+        resultSection.style.display = 'block';
+
+        resultList.innerHTML = '';
+        allResults.forEach(group => {
+          // 分组标签
+          const groupLabel = document.createElement('div');
+          groupLabel.className = 'group-label';
+          groupLabel.textContent = `${group.sourceName}（${group.images.length} 张）`;
+          resultList.appendChild(groupLabel);
+
+          // 图片列表
+          group.images.forEach(img => {
+            const item = document.createElement('div');
+            item.className = 'result-item';
+
+            if (img.canPreview) {
+              const preview = document.createElement('img');
+              preview.className = 'preview';
+              preview.src = img.url;
+              preview.alt = img.filename;
+              item.appendChild(preview);
+            } else {
+              const placeholder = document.createElement('div');
+              placeholder.className = 'preview-placeholder';
+              placeholder.textContent = 'HEIC\n暂不支持\n预览';
+              item.appendChild(placeholder);
+            }
+
+            const info = document.createElement('div');
+            info.className = 'result-info';
+            info.innerHTML = `
+              <div class="result-name">${escapeHtml(img.filename)}</div>
+              <div class="result-size">${formatSize(img.size)}</div>
+              ${img.isHEIC && !img.canPreview ? '<div class="result-warning">浏览器不支持 HEIC 预览，下载后可查看</div>' : ''}
+            `;
+            item.appendChild(info);
+
+            const btn = document.createElement('button');
+            btn.className = 'btn btn-secondary';
+            btn.textContent = '下载';
+            btn.addEventListener('click', () => {
+              LivpConverter.download(img.blob, LivpConverter.toJpgFilename(img.filename));
+            });
+            item.appendChild(btn);
+
+            resultList.appendChild(item);
+          });
+        });
+      }
+
+      // === 下载全部 ===
+      btnDownloadAll.addEventListener('click', () => {
+        const items = [];
+        allResults.forEach(group => {
+          group.images.forEach(img => {
+            items.push({ blob: img.blob, filename: LivpConverter.toJpgFilename(img.filename) });
+          });
+        });
+        if (items.length > 0) {
+          LivpConverter.downloadBatch(items, 250);
+          ArchTools.showToast(`正在下载 ${items.length} 张图片~ ✨`, 'info');
+        }
+      });
+
+      // === 清空 ===
+      btnClearAll.addEventListener('click', () => resetAll());
+
+      function resetAll() {
+        fileQueue = [];
+        allResults = [];
+        fileListSection.style.display = 'none';
+        resultSection.style.display = 'none';
+        dropZone.style.display = '';
+        fileInput.value = '';
+        processHint.textContent = '';
+      }
+
+      // === 工具函数 ===
+      function formatSize(bytes) {
+        if (bytes < 1024) return `${bytes} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      }
+
+      function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+      }
+    })();
+  </script>
+</body>
+</html>

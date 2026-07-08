@@ -1,0 +1,194 @@
+/* ============================================
+   建筑师工具集合 — 手绘 × Y2K × Kawaii
+   ============================================ */
+
+:root {
+  --color-bg: #FFF5F9;
+  --color-card: #FFFFFF;
+  --color-text: #4A2040;
+  --color-text-secondary: #8B6B80;
+  --color-text-light: #B89AAA;
+  --color-border: #FFD1E0;
+  --color-accent: #FF6B9D;
+  --color-accent-hover: #FF4081;
+  --color-accent2: #6BC5FF;
+  --color-success: #7BC89C;
+  --color-warning: #FFB347;
+  --color-danger: #FF6B6B;
+
+  --font-family: "Comic Sans MS", "Chalkboard SE", "Hiragino Maru Gothic Pro",
+                 "Rounded Mplus 1c", "PingFang SC", sans-serif;
+  --font-mono: "Courier New", monospace;
+
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+  --spacing-xl: 36px;
+  --spacing-2xl: 52px;
+
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 22px;
+  --radius-blob: 255px 15px 225px 15px / 15px 225px 15px 255px;
+
+  --transition-fast: 150ms ease;
+  --transition-standard: 250ms ease;
+  --transition-bounce: 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* --- 自定义光标 --- */
+* {
+  cursor: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'><defs><filter id='g'><feGaussianBlur in='SourceGraphic' stdDeviation='0.5'/></filter></defs><text x='2' y='19' font-size='18' filter='url(%23g)'>⭐</text></svg>") 12 12, auto;
+}
+a, button, input, .tool-card, .drop-zone, [onclick], .btn, select, label {
+  cursor: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><defs><filter id='g'><feGaussianBlur in='SourceGraphic' stdDeviation='0.5'/></filter></defs><text x='2' y='22' font-size='22' filter='url(%23g)'>🪄</text></svg>") 14 14, pointer;
+}
+
+/* --- 全局 --- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  font-family: var(--font-family);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.7;
+  color: var(--color-text);
+  background-color: var(--color-bg);
+  background-image: radial-gradient(circle, #FFD1E0 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+a {
+  text-decoration: none;
+  color: inherit;
+}
+
+.container {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 0 var(--spacing-lg);
+}
+
+/* --- 手绘边框 --- */
+.hand-drawn {
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-blob);
+  box-shadow: 3px 3px 0 0 #FFD1E080, -2px -1px 0 0 #E8C4D8;
+}
+
+/* --- 通用按钮 --- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 24px;
+  font-size: 14px;
+  font-weight: 600;
+  font-family: var(--font-family);
+  border: 2px solid var(--color-text);
+  border-radius: var(--radius-blob);
+  cursor: pointer;
+  background: var(--color-card);
+  color: var(--color-text);
+  transition: all var(--transition-bounce);
+  box-shadow: 3px 3px 0 0 var(--color-accent);
+  letter-spacing: 0.03em;
+}
+.btn:hover {
+  transform: translate(-1px, -2px);
+  box-shadow: 5px 5px 0 0 var(--color-accent);
+}
+.btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 0 var(--color-accent);
+}
+.btn-primary {
+  background: var(--color-accent);
+  color: #FFFFFF;
+  border-color: var(--color-accent);
+  box-shadow: 3px 3px 0 0 var(--color-accent-hover);
+  text-shadow: 1px 1px 0 rgba(0,0,0,0.1);
+}
+.btn-primary:hover {
+  background: var(--color-accent-hover);
+  box-shadow: 5px 5px 0 0 #E03070;
+}
+.btn-secondary {
+  background: transparent;
+  color: var(--color-text-secondary);
+  border-color: var(--color-border);
+  box-shadow: 3px 3px 0 0 #FFE0EA;
+}
+.btn-secondary:hover {
+  color: var(--color-text);
+  border-color: var(--color-accent);
+  box-shadow: 5px 5px 0 0 var(--color-border);
+}
+
+/* --- 通用输入框 --- */
+.input {
+  padding: 10px 14px;
+  font-size: 14px;
+  font-family: var(--font-family);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-blob);
+  color: var(--color-text);
+  background-color: var(--color-card);
+  transition: border-color var(--transition-fast);
+}
+.input:focus {
+  outline: none;
+  border-color: var(--color-accent);
+}
+
+/* --- 通用标签 --- */
+.label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  margin-bottom: var(--spacing-xs);
+  letter-spacing: 0.03em;
+}
+
+/* --- 工具返回导航 --- */
+.tool-header {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+  padding: var(--spacing-lg) 0;
+  margin-bottom: var(--spacing-lg);
+}
+.tool-header .back-link {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  transition: all var(--transition-bounce);
+  text-decoration: underline wavy var(--color-accent2);
+  text-underline-offset: 4px;
+}
+.tool-header .back-link:hover {
+  color: var(--color-accent);
+  transform: translateX(-3px);
+}
+.tool-header .tool-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-text-light);
+}
+.tool-header .tool-title::before {
+  content: '★ ';
+  color: var(--color-accent);
+}
