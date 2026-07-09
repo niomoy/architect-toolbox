@@ -31,13 +31,14 @@ const PptxBuilder = (() => {
 
   function buildSlideXml(slide, slideIndex) {
     let shapes = '';
+    let shapeId = slideIndex * 1000 + 1;
 
-    // 背景图（页面渲染）
+    // 背景图（页面渲染，仅无文字无图片页）
     if (slide.bgImageRelId) {
       shapes += `
     <p:pic>
       <p:nvPicPr>
-        <p:cNvPr id="${slideIndex * 1000 + 1}" name="PageBg"/>
+        <p:cNvPr id="${shapeId++}" name="PageBg"/>
         <p:cNvPicPr/>
         <p:nvPr/>
       </p:nvPicPr>
@@ -55,8 +56,32 @@ const PptxBuilder = (() => {
     </p:pic>`;
     }
 
+    // 嵌入图片
+    if (slide.imageItems) {
+      for (const img of slide.imageItems) {
+        shapes += `
+    <p:pic>
+      <p:nvPicPr>
+        <p:cNvPr id="${shapeId++}" name="Img ${img.relId}"/>
+        <p:cNvPicPr/>
+        <p:nvPr/>
+      </p:nvPicPr>
+      <p:blipFill>
+        <a:blip r:embed="${img.relId}"/>
+        <a:stretch><a:fillRect/></a:stretch>
+      </p:blipFill>
+      <p:spPr>
+        <a:xfrm>
+          <a:off x="${Math.round(img.emuX)}" y="${Math.round(img.emuY)}"/>
+          <a:ext cx="${Math.round(img.emuW)}" cy="${Math.round(img.emuH)}"/>
+        </a:xfrm>
+        <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+      </p:spPr>
+    </p:pic>`;
+      }
+    }
+
     // 文本框
-    let shapeId = slideIndex * 1000 + 2;
     for (const text of slide.textItems) {
       const x = Math.round(text.emuX);
       const y = Math.round(text.emuY);
@@ -127,7 +152,12 @@ const PptxBuilder = (() => {
   function buildSlideRelXml(slide) {
     let rels = '';
     if (slide.bgImageRelId) {
-      rels += `<Relationship Id="${slide.bgImageRelId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/slide${slide.index}.jpg"/>`;
+      rels += `<Relationship Id="${slide.bgImageRelId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/slide${slide.index}_bg.jpg"/>`;
+    }
+    if (slide.imageItems) {
+      for (const img of slide.imageItems) {
+        rels += `<Relationship Id="${img.relId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${img.mediaName}"/>`;
+      }
     }
     return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
@@ -252,7 +282,7 @@ const PptxBuilder = (() => {
 
   /**
    * 主入口
-   * @param {Array} slides - [{textItems, emuW, emuH, bgImageRelId, bgImageData, bgImageExt}]
+   * @param {Array} slides - [{textItems, imageItems, emuW, emuH, bgImageData, ...}]
    * @returns {Uint8Array} PPTX 文件的 ZIP 数据
    */
   function build(slides) {
@@ -261,7 +291,21 @@ const PptxBuilder = (() => {
     const emuW = slides[0].emuW;
     const emuH = slides[0].emuH;
     const slideCount = slides.length;
-    const hasImages = slides.some(s => s.bgImageData);
+    const hasBgImages = slides.some(s => s.bgImageData);
+    const hasEmbedImages = slides.some(s => s.imageItems && s.imageItems.length > 0);
+    const hasImages = hasBgImages || hasEmbedImages;
+
+    // 为每张嵌入图片分配 relId 和 mediaName
+    let globalImgIdx = 0;
+    for (let i = 0; i < slides.length; i++) {
+      if (slides[i].imageItems) {
+        for (const img of slides[i].imageItems) {
+          globalImgIdx++;
+          img.relId = `rId_img${globalImgIdx}`;
+          img.mediaName = `img${globalImgIdx}.${img.ext}`;
+        }
+      }
+    }
 
     const files = [];
 
@@ -292,7 +336,13 @@ const PptxBuilder = (() => {
       // 背景图
       if (slide.bgImageData) {
         const ext = slide.bgImageExt || 'jpg';
-        files.push({ filename: `ppt/media/slide${i + 1}.${ext}`, data: slide.bgImageData });
+        files.push({ filename: `ppt/media/slide${i + 1}_bg.${ext}`, data: slide.bgImageData });
+      }
+      // 嵌入图片
+      if (slide.imageItems) {
+        for (const img of slide.imageItems) {
+          files.push({ filename: `ppt/media/${img.mediaName}`, data: img.data });
+        }
       }
     }
 
