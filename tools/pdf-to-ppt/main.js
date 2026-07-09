@@ -65,30 +65,34 @@ const PdfToPpt = (() => {
         }
       }
 
-      // 渲染页面为高清背景图
-      const renderScale = RENDER_DPI / 72; // 72 points per inch → target DPI
-      const renderViewport = page.getViewport({ scale: renderScale });
+      // 无文字页面：渲染背景图；有文字页面：纯白底+文本框
+      let bgData = null;
+      let bgImageRelId = null;
+      let bgImageExt = null;
 
-      const canvas = document.createElement('canvas');
-      canvas.width = renderViewport.width;
-      canvas.height = renderViewport.height;
-      const ctx = canvas.getContext('2d');
-
-      await page.render({ canvasContext: ctx, viewport: renderViewport }).promise;
-
-      // 转为 Blob
-      const bgBlob = await new Promise(resolve => {
-        canvas.toBlob(blob => resolve(blob), 'image/jpeg', 0.92);
-      });
-      const bgData = new Uint8Array(await bgBlob.arrayBuffer());
+      if (!hasText) {
+        const renderScale = RENDER_DPI / 72;
+        const renderViewport = page.getViewport({ scale: renderScale });
+        const canvas = document.createElement('canvas');
+        canvas.width = renderViewport.width;
+        canvas.height = renderViewport.height;
+        const ctx = canvas.getContext('2d');
+        await page.render({ canvasContext: ctx, viewport: renderViewport }).promise;
+        const bgBlob = await new Promise(resolve => {
+          canvas.toBlob(blob => resolve(blob), 'image/jpeg', 0.92);
+        });
+        bgData = new Uint8Array(await bgBlob.arrayBuffer());
+        bgImageRelId = 'rId2';
+        bgImageExt = 'jpg';
+      }
 
       slides.push({
         textItems,
         emuW: Math.round(pageW * PptxBuilder.EMU_PER_POINT),
         emuH: Math.round(pageH * PptxBuilder.EMU_PER_POINT),
         bgImageData: bgData,
-        bgImageRelId: 'rId2',
-        bgImageExt: 'jpg',
+        bgImageRelId: bgImageRelId,
+        bgImageExt: bgImageExt,
       });
 
       onProgress && onProgress(i + 1, totalPages, `第 ${i + 1}/${totalPages} 页完成 ✓`);

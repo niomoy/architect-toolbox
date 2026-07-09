@@ -79,7 +79,7 @@ const PptxBuilder = (() => {
           <a:ext cx="${w}" cy="${h}"/>
         </a:xfrm>
         <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
-        <a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill>
+        <a:noFill/>
       </p:spPr>
       <p:txBody>
         <a:bodyPr wrap="square" rtlCol="0" lIns="0" tIns="0" rIns="0" bIns="0"/>
