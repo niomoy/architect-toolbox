@@ -46,107 +46,119 @@
     </div>
   </div>
 
-  <script src="../../assets/js/lib/pdf.min.mjs" type="module"></script>
+  <!-- pdf.js 主库（IIFE 包装，非模块） -->
+  <script src="../../assets/js/lib/pdf.min.js"></script>
   <script src="../../assets/js/common.js"></script>
   <script src="zip-writer.js"></script>
   <script src="pptx-builder.js"></script>
   <script src="main.js"></script>
-  <script type="module">
-    // pdf.js 配置
-    pdfjsLib.GlobalWorkerOptions.workerSrc = '../../assets/js/lib/pdf.worker.min.mjs';
-
-    const dropZone = document.getElementById('dropZone');
-    const fileInput = document.getElementById('fileInput');
-    const progressSection = document.getElementById('progressSection');
-    const statusText = document.getElementById('statusText');
-    const progressBar = document.getElementById('progressBar');
-    const completeSection = document.getElementById('completeSection');
-    const completeDetail = document.getElementById('completeDetail');
-    const btnDownload = document.getElementById('btnDownload');
-    const btnReset = document.getElementById('btnReset');
-    const errorArea = document.getElementById('errorArea');
-
-    let pptxData = null;
-    let origFileName = '';
-
-    // --- 文件选择 ---
-    dropZone.addEventListener('click', () => fileInput.click());
-    dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
-    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
-    dropZone.addEventListener('drop', e => {
-      e.preventDefault();
-      dropZone.classList.remove('drag-over');
-      if (e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]);
-    });
-    fileInput.addEventListener('change', () => {
-      if (fileInput.files.length > 0) handleFile(fileInput.files[0]);
-    });
-
-    async function handleFile(file) {
-      if (!file.name.toLowerCase().endsWith('.pdf')) {
-        showError('请选择 .pdf 格式的文件 ~');
-        return;
-      }
-
-      origFileName = file.name.replace(/\.pdf$/i, '');
-      errorArea.innerHTML = '';
-      dropZone.style.display = 'none';
-      progressSection.style.display = 'block';
-      completeSection.style.display = 'none';
-      statusText.textContent = '正在加载 PDF…';
-      progressBar.style.width = '0%';
-
+  <script>
+    (async function init() {
+      // 加载 Worker（通过 fetch + Blob URL 绕过模块限制）
       try {
-        const result = await PdfToPpt.convert(file, (current, total, status) => {
-          statusText.textContent = status;
-          progressBar.style.width = `${Math.round((current / total) * 100)}%`;
-        });
-
-        pptxData = result.pptxData;
-        progressSection.style.display = 'none';
-        completeSection.style.display = 'block';
-        completeDetail.textContent = `共 ${result.slideCount} 页，文字可编辑，图片可移动 ✨`;
-      } catch (err) {
-        progressSection.style.display = 'none';
-        showError(err.message);
-        dropZone.style.display = '';
+        const workerResp = await fetch('../../assets/js/lib/pdf.worker.min.js');
+        const workerCode = await workerResp.text();
+        const workerBlob = new Blob([workerCode], { type: 'text/javascript' });
+        const workerUrl = URL.createObjectURL(workerBlob);
+        pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
+      } catch (e) {
+        // fetch 可能在某些浏览器 file:// 模式下失败，用原始路径兜底
+        pdfjsLib.GlobalWorkerOptions.workerSrc = '../../assets/js/lib/pdf.worker.min.js';
       }
-    }
 
-    // --- 下载 ---
-    btnDownload.addEventListener('click', () => {
-      if (!pptxData) return;
-      const blob = new Blob([pptxData], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${origFileName || 'converted'}.pptx`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    });
+      const dropZone = document.getElementById('dropZone');
+      const fileInput = document.getElementById('fileInput');
+      const progressSection = document.getElementById('progressSection');
+      const statusText = document.getElementById('statusText');
+      const progressBar = document.getElementById('progressBar');
+      const completeSection = document.getElementById('completeSection');
+      const completeDetail = document.getElementById('completeDetail');
+      const btnDownload = document.getElementById('btnDownload');
+      const btnReset = document.getElementById('btnReset');
+      const errorArea = document.getElementById('errorArea');
 
-    // --- 重置 ---
-    btnReset.addEventListener('click', () => {
-      pptxData = null;
-      origFileName = '';
-      fileInput.value = '';
-      dropZone.style.display = '';
-      progressSection.style.display = 'none';
-      completeSection.style.display = 'none';
-      errorArea.innerHTML = '';
-    });
+      let pptxData = null;
+      let origFileName = '';
 
-    function showError(msg) {
-      errorArea.innerHTML = `<div class="error-box">${escapeHtml(msg)}</div>`;
-    }
+      // --- 文件选择 ---
+      dropZone.addEventListener('click', () => fileInput.click());
+      dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+      dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+      dropZone.addEventListener('drop', e => {
+        e.preventDefault();
+        dropZone.classList.remove('drag-over');
+        if (e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]);
+      });
+      fileInput.addEventListener('change', () => {
+        if (fileInput.files.length > 0) handleFile(fileInput.files[0]);
+      });
 
-    function escapeHtml(str) {
-      const div = document.createElement('div');
-      div.textContent = str;
-      return div.innerHTML;
-    }
+      async function handleFile(file) {
+        if (!file.name.toLowerCase().endsWith('.pdf')) {
+          showError('请选择 .pdf 格式的文件 ~');
+          return;
+        }
+
+        origFileName = file.name.replace(/\.pdf$/i, '');
+        errorArea.innerHTML = '';
+        dropZone.style.display = 'none';
+        progressSection.style.display = 'block';
+        completeSection.style.display = 'none';
+        statusText.textContent = '正在加载 PDF…';
+        progressBar.style.width = '0%';
+
+        try {
+          const result = await PdfToPpt.convert(file, (current, total, status) => {
+            statusText.textContent = status;
+            progressBar.style.width = Math.round((current / total) * 100) + '%';
+          });
+
+          pptxData = result.pptxData;
+          progressSection.style.display = 'none';
+          completeSection.style.display = 'block';
+          completeDetail.textContent = '共 ' + result.slideCount + ' 页，文字可编辑，图片可移动 ✨';
+        } catch (err) {
+          progressSection.style.display = 'none';
+          showError(err.message);
+          dropZone.style.display = '';
+        }
+      }
+
+      // --- 下载 ---
+      btnDownload.addEventListener('click', () => {
+        if (!pptxData) return;
+        const blob = new Blob([pptxData], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = (origFileName || 'converted') + '.pptx';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+
+      // --- 重置 ---
+      btnReset.addEventListener('click', () => {
+        pptxData = null;
+        origFileName = '';
+        fileInput.value = '';
+        dropZone.style.display = '';
+        progressSection.style.display = 'none';
+        completeSection.style.display = 'none';
+        errorArea.innerHTML = '';
+      });
+
+      function showError(msg) {
+        errorArea.innerHTML = '<div class="error-box">' + escapeHtml(msg) + '</div>';
+      }
+
+      function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+      }
+    })();
   </script>
 </body>
 </html>
