@@ -53,17 +53,20 @@
   <script src="pptx-builder.js"></script>
   <script src="main.js"></script>
   <script>
-    (async function init() {
-      // 加载 Worker（通过 fetch + Blob URL 绕过模块限制）
+    (function init() {
+      // file:// 下用同步 XHR 加载 Worker → Blob URL
+      // 绕过 import() 的 CORS/module 限制
       try {
-        const workerResp = await fetch('../../assets/js/lib/pdf.worker.min.js');
-        const workerCode = await workerResp.text();
-        const workerBlob = new Blob([workerCode], { type: 'text/javascript' });
-        const workerUrl = URL.createObjectURL(workerBlob);
-        pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
-      } catch (e) {
-        // fetch 可能在某些浏览器 file:// 模式下失败，用原始路径兜底
-        pdfjsLib.GlobalWorkerOptions.workerSrc = '../../assets/js/lib/pdf.worker.min.js';
+        var xhr = new XMLHttpRequest();
+        xhr.open('GET', '../../assets/js/lib/pdf.worker.min.js', false);
+        xhr.send(null);
+        if (xhr.status === 200 || xhr.status === 0) {
+          var workerBlob = new Blob([xhr.responseText], { type: 'application/javascript' });
+          var workerUrl = URL.createObjectURL(workerBlob);
+          pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
+        }
+      } catch(e) {
+        // silent fallback
       }
 
       const dropZone = document.getElementById('dropZone');
