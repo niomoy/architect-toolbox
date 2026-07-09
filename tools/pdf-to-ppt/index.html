@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PDF 转 PPT — 建筑师工具集合</title>
+  <link rel="stylesheet" href="../../assets/css/common.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <div class="tool-header">
+      <a href="../../index.html" class="back-link">← 返回工具列表</a>
+      <span class="tool-title">PDF 转 PPT</span>
+    </div>
+
+    <div class="tool-body">
+      <!-- 上传 -->
+      <div class="drop-zone" id="dropZone">
+        <div class="title">选择或拖拽 PDF 文件</div>
+        <div class="hint">文字可编辑 · 图片可移动 · 排版保留 · 颜色正确</div>
+      </div>
+      <input type="file" id="fileInput" accept=".pdf" hidden>
+
+      <!-- 进度 -->
+      <div class="progress-section" id="progressSection" style="display:none;">
+        <div class="status-text" id="statusText">准备中…</div>
+        <div class="progress-bar-outer">
+          <div class="progress-bar-inner" id="progressBar"></div>
+        </div>
+      </div>
+
+      <!-- 完成 -->
+      <div class="complete-section" id="completeSection" style="display:none;">
+        <div class="complete-icon">🎀</div>
+        <div class="complete-title">转换完成！</div>
+        <div class="complete-detail" id="completeDetail"></div>
+        <button class="btn btn-primary download-btn" id="btnDownload">下载 PPTX 文件</button>
+        <div style="margin-top:var(--spacing-md);">
+          <button class="btn btn-secondary" id="btnReset" style="font-size:12px;">转换另一个文件</button>
+        </div>
+      </div>
+
+      <!-- 错误 -->
+      <div id="errorArea"></div>
+    </div>
+  </div>
+
+  <script src="../../assets/js/lib/pdf.min.mjs" type="module"></script>
+  <script src="../../assets/js/common.js"></script>
+  <script src="zip-writer.js"></script>
+  <script src="pptx-builder.js"></script>
+  <script src="main.js"></script>
+  <script type="module">
+    // pdf.js 配置
+    pdfjsLib.GlobalWorkerOptions.workerSrc = '../../assets/js/lib/pdf.worker.min.mjs';
+
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const progressSection = document.getElementById('progressSection');
+    const statusText = document.getElementById('statusText');
+    const progressBar = document.getElementById('progressBar');
+    const completeSection = document.getElementById('completeSection');
+    const completeDetail = document.getElementById('completeDetail');
+    const btnDownload = document.getElementById('btnDownload');
+    const btnReset = document.getElementById('btnReset');
+    const errorArea = document.getElementById('errorArea');
+
+    let pptxData = null;
+    let origFileName = '';
+
+    // --- 文件选择 ---
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+    dropZone.addEventListener('drop', e => {
+      e.preventDefault();
+      dropZone.classList.remove('drag-over');
+      if (e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files.length > 0) handleFile(fileInput.files[0]);
+    });
+
+    async function handleFile(file) {
+      if (!file.name.toLowerCase().endsWith('.pdf')) {
+        showError('请选择 .pdf 格式的文件 ~');
+        return;
+      }
+
+      origFileName = file.name.replace(/\.pdf$/i, '');
+      errorArea.innerHTML = '';
+      dropZone.style.display = 'none';
+      progressSection.style.display = 'block';
+      completeSection.style.display = 'none';
+      statusText.textContent = '正在加载 PDF…';
+      progressBar.style.width = '0%';
+
+      try {
+        const result = await PdfToPpt.convert(file, (current, total, status) => {
+          statusText.textContent = status;
+          progressBar.style.width = `${Math.round((current / total) * 100)}%`;
+        });
+
+        pptxData = result.pptxData;
+        progressSection.style.display = 'none';
+        completeSection.style.display = 'block';
+        completeDetail.textContent = `共 ${result.slideCount} 页，文字可编辑，图片可移动 ✨`;
+      } catch (err) {
+        progressSection.style.display = 'none';
+        showError(err.message);
+        dropZone.style.display = '';
+      }
+    }
+
+    // --- 下载 ---
+    btnDownload.addEventListener('click', () => {
+      if (!pptxData) return;
+      const blob = new Blob([pptxData], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${origFileName || 'converted'}.pptx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+
+    // --- 重置 ---
+    btnReset.addEventListener('click', () => {
+      pptxData = null;
+      origFileName = '';
+      fileInput.value = '';
+      dropZone.style.display = '';
+      progressSection.style.display = 'none';
+      completeSection.style.display = 'none';
+      errorArea.innerHTML = '';
+    });
+
+    function showError(msg) {
+      errorArea.innerHTML = `<div class="error-box">${escapeHtml(msg)}</div>`;
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+  </script>
+</body>
+</html>

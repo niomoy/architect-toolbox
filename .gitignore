@@ -7,6 +7,9 @@ Thumbs.db
 .DS_Store
 desktop.ini
 
+# Node
+node_modules/
+
 # IDE
 .vscode/
 .idea/
