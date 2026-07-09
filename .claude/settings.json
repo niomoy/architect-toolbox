@@ -1,7 +1,9 @@
 {
   "permissions": {
     "allow": [
-      "Bash(node -e ' *)"
+      "Bash(node -e ' *)",
+      "Bash(node -e \"const fs=require\\('fs'\\);let s=fs.readFileSync\\('assets/js/lib/pdf.min.js','utf-8'\\);s=s.replace\\('window.pdfjsLib=pdfjsLib','window.pdfjsLib=globalThis.pdfjsLib'\\);fs.writeFileSync\\('assets/js/lib/pdf.min.js',s\\);new Function\\(s\\);console.log\\('Fixed: OK'\\)\")",
+      "Bash(node -e \"const fs=require\\('fs'\\);let w=fs.readFileSync\\('node_modules/pdfjs-dist/build/pdf.worker.min.mjs','utf-8'\\);console.log\\('import.meta in worker:',\\(w.match\\(/import\\\\.meta/g\\)||[]\\).length\\);console.log\\('export in worker:',\\(w.match\\(/export/g\\)||[]\\).length\\)\")"
     ]
   }
 }
