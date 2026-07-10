@@ -17,8 +17,8 @@
     <div class="tool-body">
       <!-- 上传 -->
       <div class="drop-zone" id="dropZone">
-        <div class="title">选择或拖拽 PDF 文件</div>
-        <div class="hint">文字可编辑 · 图片可移动 · 排版保留 · 颜色正确</div>
+        <div class="title">PDF 转 PPT — 双文件导出</div>
+        <div class="hint">生成图片版（全保真）+ 文字版（可编辑）两个文件</div>
       </div>
       <input type="file" id="fileInput" accept=".pdf" hidden>
 
@@ -48,11 +48,11 @@
   </div>
 
   <!-- pdf.js 主库（IIFE 包装，非模块） -->
-  <script src="../../assets/js/lib/pdf.min.js"></script>
-  <script src="../../assets/js/common.js"></script>
-  <script src="zip-writer.js"></script>
-  <script src="pptx-builder.js"></script>
-  <script src="main.js"></script>
+  <script src="../../assets/js/lib/pdf.min.js?v=2"></script>
+  <script src="../../assets/js/common.js?v=2"></script>
+  <script src="zip-writer.js?v=2"></script>
+  <script src="pptx-builder.js?v=2"></script>
+  <script src="main.js?v=2"></script>
   <script>
     (function init() {
       // 直接设置 worker 路径，v4 的 import() 对 file:// 同目录路径有效
