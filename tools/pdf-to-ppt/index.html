@@ -35,7 +35,8 @@
         <div class="complete-icon">🎀</div>
         <div class="complete-title">转换完成！</div>
         <div class="complete-detail" id="completeDetail"></div>
-        <button class="btn btn-primary download-btn" id="btnDownload">下载 PPTX 文件</button>
+        <button class="btn btn-primary download-btn" id="btnDownloadImg">📷 下载图片版（全保真）</button>
+        <button class="btn btn-primary download-btn" id="btnDownloadTxt" style="background:var(--color-card);color:var(--color-text);margin-top:var(--spacing-sm);">📝 下载文字版（可编辑）</button>
         <div style="margin-top:var(--spacing-md);">
           <button class="btn btn-secondary" id="btnReset" style="font-size:12px;">转换另一个文件</button>
         </div>
@@ -64,11 +65,12 @@
       const progressBar = document.getElementById('progressBar');
       const completeSection = document.getElementById('completeSection');
       const completeDetail = document.getElementById('completeDetail');
-      const btnDownload = document.getElementById('btnDownload');
+      const btnDownloadImg = document.getElementById('btnDownloadImg');
+      const btnDownloadTxt = document.getElementById('btnDownloadTxt');
       const btnReset = document.getElementById('btnReset');
       const errorArea = document.getElementById('errorArea');
 
-      let pptxData = null;
+      let resultData = null;
       let origFileName = '';
 
       // --- 文件选择 ---
@@ -104,10 +106,10 @@
             progressBar.style.width = Math.round((current / total) * 100) + '%';
           });
 
-          pptxData = result.pptxData;
+          resultData = result;
           progressSection.style.display = 'none';
           completeSection.style.display = 'block';
-          completeDetail.textContent = '共 ' + result.slideCount + ' 页，文字可编辑，图片可移动 ✨';
+          completeDetail.textContent = '共 ' + result.slideCount + ' 页。图片版：全保真；文字版：可编辑 ✨';
         } catch (err) {
           progressSection.style.display = 'none';
           showError(err.message);
@@ -116,22 +118,31 @@
       }
 
       // --- 下载 ---
-      btnDownload.addEventListener('click', () => {
-        if (!pptxData) return;
-        const blob = new Blob([pptxData], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
+      function downloadBlob(data, suffix) {
+        const blob = new Blob([data], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = (origFileName || 'converted') + '.pptx';
+        a.download = (origFileName || 'converted') + '_' + suffix + '.pptx';
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
         setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      btnDownloadImg.addEventListener('click', () => {
+        if (!resultData) return;
+        downloadBlob(resultData.imgPptx, '图片版');
+      });
+
+      btnDownloadTxt.addEventListener('click', () => {
+        if (!resultData) return;
+        downloadBlob(resultData.txtPptx, '文字版');
       });
 
       // --- 重置 ---
       btnReset.addEventListener('click', () => {
-        pptxData = null;
+        resultData = null;
         origFileName = '';
         fileInput.value = '';
         dropZone.style.display = '';
