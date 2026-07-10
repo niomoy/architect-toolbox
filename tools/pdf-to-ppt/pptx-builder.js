@@ -284,6 +284,8 @@ const PptxBuilder = (() => {
   function buildContentTypesXml(slideCount, hasImages) {
     let types = `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
   <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>
+  <Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>
   <Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>
   <Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/>
   <Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>
@@ -303,10 +305,36 @@ const PptxBuilder = (() => {
 </Types>`;
   }
 
+  function buildCoreXml() {
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties"
+                   xmlns:dc="http://purl.org/dc/elements/1.1/"
+                   xmlns:dcterms="http://purl.org/dc/terms/"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <dc:title>PDF Conversion</dc:title>
+  <dc:creator>Architect Tools</dc:creator>
+  <cp:lastModifiedBy>Architect Tools</cp:lastModifiedBy>
+  <cp:revision>1</cp:revision>
+  <dcterms:created xsi:type="dcterms:W3CDTF">2026-01-01T00:00:00Z</dcterms:created>
+  <dcterms:modified xsi:type="dcterms:W3CDTF">2026-01-01T00:00:00Z</dcterms:modified>
+</cp:coreProperties>`;
+  }
+
+  function buildAppXml(slideCount) {
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties">
+  <Application>Architect Tools PDF-to-PPT</Application>
+  <Slides>${slideCount}</Slides>
+  <PresentationFormat>Widescreen</PresentationFormat>
+</Properties>`;
+  }
+
   function buildRelsXml() {
     return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>
+  <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/>
 </Relationships>`;
   }
 
@@ -339,10 +367,13 @@ const PptxBuilder = (() => {
 
     const files = [];
 
+    // 内容类型（OPC 要求必须第一）
+    files.push({ filename: '[Content_Types].xml', data: new TextEncoder().encode(buildContentTypesXml(slideCount, hasImages)) });
     // 根关系
     files.push({ filename: '_rels/.rels', data: new TextEncoder().encode(buildRelsXml()) });
-    // 内容类型
-    files.push({ filename: '[Content_Types].xml', data: new TextEncoder().encode(buildContentTypesXml(slideCount, hasImages)) });
+    // docProps
+    files.push({ filename: 'docProps/core.xml', data: new TextEncoder().encode(buildCoreXml()) });
+    files.push({ filename: 'docProps/app.xml', data: new TextEncoder().encode(buildAppXml(slideCount)) });
     // 演示文稿
     files.push({ filename: 'ppt/presentation.xml', data: new TextEncoder().encode(buildPresentationXml(slideCount, emuW, emuH)) });
     files.push({ filename: 'ppt/_rels/presentation.xml.rels', data: new TextEncoder().encode(buildPresRelXml(slideCount)) });
