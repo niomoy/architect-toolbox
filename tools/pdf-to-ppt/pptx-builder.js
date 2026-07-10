@@ -138,8 +138,6 @@ const PptxBuilder = (() => {
           <a:r>
             <a:rPr sz="${fontSize}" b="0" i="0" u="none" strike="noStrike" baseline="0">
               <a:solidFill><a:srgbClr val="${hexColor}"/></a:solidFill>
-              <a:latin typeface="${fontName}"/>
-              <a:ea typeface="${fontName}"/>
             </a:rPr>
             <a:t>${safeText}</a:t>
           </a:r>
