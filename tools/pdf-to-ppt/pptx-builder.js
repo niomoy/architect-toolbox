@@ -6,10 +6,10 @@
 const PptxBuilder = (() => {
   const EMU_PER_POINT = 12700; // 1 point = 12700 EMU
 
-  // XML 转义 + 剔除非法字符
+  // XML 转义 + 剔除非法控制字符
   function esc(str) {
     return String(str)
-      .replace(/[^\x09\x0A\x0D\x20-퟿-�\U00010000-\U0010FFFF]/g, '')
+      .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
@@ -274,7 +274,10 @@ const PptxBuilder = (() => {
     }
     if (hasImages) {
       types += `\n  <Default Extension="jpg" ContentType="image/jpeg"/>`;
+      types += `\n  <Default Extension="jpeg" ContentType="image/jpeg"/>`;
       types += `\n  <Default Extension="png" ContentType="image/png"/>`;
+      types += `\n  <Default Extension="gif" ContentType="image/gif"/>`;
+      types += `\n  <Default Extension="webp" ContentType="image/webp"/>`;
     }
     return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">${types}
