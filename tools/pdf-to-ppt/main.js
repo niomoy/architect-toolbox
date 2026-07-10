@@ -17,103 +17,62 @@ const PdfToPpt = (() => {
     ];
   }
 
-  /**
-   * 从已渲染的页面中提取嵌入图片
-   */
-  async function extractImages(page, pageH) {
+  async function buildCTMMap(page) {
     const opList = await page.getOperatorList();
     const OPS = pdfjsLib.OPS;
-    const imageRefs = [];
+    const map = new Map();
     const ctmStack = [[1, 0, 0, 1, 0, 0]];
     let ctm = [1, 0, 0, 1, 0, 0];
 
     for (let i = 0; i < opList.fnArray.length; i++) {
       const fn = opList.fnArray[i];
       const args = opList.argsArray[i];
-
       switch (fn) {
-        case OPS.save:
-          ctmStack.push([...ctm]);
-          break;
-        case OPS.restore:
-          if (ctmStack.length > 1) ctm = ctmStack.pop();
-          break;
-        case OPS.transform:
-          ctm = multiplyCTM(ctm, args);
-          break;
+        case OPS.save: ctmStack.push([...ctm]); break;
+        case OPS.restore: if (ctmStack.length > 1) ctm = ctmStack.pop(); break;
+        case OPS.transform: ctm = multiplyCTM(ctm, args); break;
         case OPS.paintImageXObject:
         case OPS.paintInlineImageXObject:
-          imageRefs.push({ name: args[0], ctm: [...ctm] });
-          break;
-        case OPS.paintFormXObject:
-        case OPS.paintImageMaskXObject:
+          map.set(args[0], [...ctm]);
           break;
       }
     }
+    return map;
+  }
 
-    if (imageRefs.length === 0) return [];
+  async function extractImages(page, pageH) {
+    const ctmMap = await buildCTMMap(page);
+    if (ctmMap.size === 0) return [];
 
     const images = [];
-    const seen = new Set();
 
-    // 遍历 imageRefs，用 page.objs.get 异步获取图片数据
-    const imgDataMap = new Map();
+    for (const [name, data] of page.objs) {
+      const ctm = ctmMap.get(name);
+      if (!ctm || !data || !data.data || data.data.length < 100) continue;
 
-    for (const ref of imageRefs) {
-      if (imgDataMap.has(ref.name)) continue;
-
-      const img = await new Promise((resolve) => {
-        let settled = false;
-        const done = (result) => {
-          if (!settled) { settled = true; resolve(result); }
-        };
-
-        try {
-          page.objs.get(ref.name, (obj) => {
-            done(obj && obj.data ? obj : null);
-          });
-        } catch (e) {
-          done(null);
-        }
-
-        // 超时保护
-        setTimeout(() => done(null), 800);
-      });
-
-      if (img) {
-        imgDataMap.set(ref.name, img);
-      }
-    }
-
-    for (const ref of imageRefs) {
-      const imgData = imgDataMap.get(ref.name);
-      if (!imgData || !imgData.data || imgData.data.length < 100) continue;
-
-      const data = imgData.data;
+      const raw = data.data;
       let ext = 'jpg';
-      const b0 = data[0], b1 = data[1];
+      const b0 = raw[0], b1 = raw[1];
       if (b0 === 0x89 && b1 === 0x50) ext = 'png';
       else if (b0 === 0xFF && b1 === 0xD8) ext = 'jpg';
       else if (b0 === 0x47 && b1 === 0x49) ext = 'gif';
       else if (b0 === 0x52 && b1 === 0x49) ext = 'webp';
 
-      const m = ref.ctm;
-      const w = Math.abs(m[0]);
-      const h = Math.abs(m[3]);
-      const x = Math.min(m[4], m[4] + m[0]);
-      const pdfY = Math.max(m[5], m[5] + m[3]);
+      const w = Math.abs(ctm[0]);
+      const h = Math.abs(ctm[3]);
+      const x = Math.min(ctm[4], ctm[4] + ctm[0]);
+      const pdfY = Math.max(ctm[5], ctm[5] + ctm[3]);
 
-      // 转换到 PPT 坐标
       const emuX = Math.round(x * PptxBuilder.EMU_PER_POINT);
       const emuY = Math.round((pageH - pdfY) * PptxBuilder.EMU_PER_POINT);
       const emuW = Math.round(w * PptxBuilder.EMU_PER_POINT);
       const emuH = Math.round(h * PptxBuilder.EMU_PER_POINT);
 
-      // 过滤极小图（可能是一像素的装饰点）
+      // 过滤极小装饰元素
       if (emuW < 5000 && emuH < 5000) continue;
 
-      images.push({ data, ext, emuX, emuY, emuW, emuH,
-        width: imgData.width, height: imgData.height });
+      images.push({ data: raw, ext, emuX, emuY, emuW, emuH,
+        width: data.width, height: data.height });
     }
 
     return images;
@@ -140,7 +99,7 @@ const PdfToPpt = (() => {
       const pageW = viewport.width;
       const pageH = viewport.height;
 
-      // 先渲染页面（加载所有资源包括图片到 page.objs）
+      // 渲染页面（关键：加载图片到 page.objs）
       const renderScale = RENDER_DPI / 72;
       const renderViewport = page.getViewport({ scale: renderScale });
       const canvas = document.createElement('canvas');
@@ -149,10 +108,9 @@ const PdfToPpt = (() => {
       const ctx = canvas.getContext('2d');
       await page.render({ canvasContext: ctx, viewport: renderViewport }).promise;
 
-      // 渲染后再提取文本和图片
+      // 提取文本
       const textContent = await page.getTextContent();
       const hasText = textContent.items.some(item => item.str && item.str.trim().length > 0);
-
       const textItems = [];
       if (hasText) {
         for (const item of textContent.items) {
@@ -172,9 +130,10 @@ const PdfToPpt = (() => {
         }
       }
 
+      // 提取图片（page.objs 已在渲染时填充）
       const imageItems = await extractImages(page, pageH);
 
-      // 背景图：仅无文字、无图片时使用
+      // 背景图：仅无文字且无图片的页
       let bgData = null, bgImageRelId = null, bgImageExt = null;
       if (!hasText && imageItems.length === 0) {
         const bgBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.92));
@@ -184,13 +143,10 @@ const PdfToPpt = (() => {
       }
 
       slides.push({
-        textItems,
-        imageItems,
+        textItems, imageItems,
         emuW: Math.round(pageW * PptxBuilder.EMU_PER_POINT),
         emuH: Math.round(pageH * PptxBuilder.EMU_PER_POINT),
-        bgImageData: bgData,
-        bgImageRelId: bgImageRelId,
-        bgImageExt: bgImageExt,
+        bgImageData: bgData, bgImageRelId: bgImageRelId, bgImageExt: bgImageExt,
       });
 
       onProgress && onProgress(i + 1, totalPages, `第 ${i + 1}/${totalPages} 页完成 ✓`);
