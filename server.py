@@ -9,5 +9,5 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         super().end_headers()
 
 if __name__ == '__main__':
-    print('✨ 建筑师工具集合 http://localhost:8080')
+    print('Architect Tools: http://localhost:8080')
     ThreadingHTTPServer(('', 8080), NoCacheHandler).serve_forever()
