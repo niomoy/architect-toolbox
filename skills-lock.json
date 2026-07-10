@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "document-illustrator": {
+      "source": "op7418/Document-illustrator-skill",
+      "sourceType": "github",
+      "skillPath": "SKILL.md",
+      "computedHash": "cc294d43a8fd87a2644cbdf6da8f98f9c60d81017447c0adb7f60f7e9a46de8f"
+    }
+  }
+}

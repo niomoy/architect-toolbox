@@ -63,10 +63,10 @@ const PdfToPpt = (() => {
       const x = Math.min(ctm[4], ctm[4] + ctm[0]);
       const pdfY = Math.max(ctm[5], ctm[5] + ctm[3]);
 
-      const emuX = Math.round(x * PptxBuilder.EMU_PER_POINT);
-      const emuY = Math.round((pageH - pdfY) * PptxBuilder.EMU_PER_POINT);
-      const emuW = Math.round(w * PptxBuilder.EMU_PER_POINT);
-      const emuH = Math.round(h * PptxBuilder.EMU_PER_POINT);
+      const emuX = Math.max(0, Math.round(x * PptxBuilder.EMU_PER_POINT));
+      const emuY = Math.max(0, Math.round((pageH - pdfY) * PptxBuilder.EMU_PER_POINT));
+      const emuW = Math.max(1, Math.round(w * PptxBuilder.EMU_PER_POINT));
+      const emuH = Math.max(1, Math.round(h * PptxBuilder.EMU_PER_POINT));
 
       // 过滤极小装饰元素
       if (emuW < 5000 && emuH < 5000) continue;
@@ -119,13 +119,13 @@ const PdfToPpt = (() => {
           const fontSize = Math.abs(tx[3]) || Math.abs(tx[0]) || 12;
           textItems.push({
             str: item.str,
-            emuX: tx[4] * PptxBuilder.EMU_PER_POINT,
-            emuY: (pageH - tx[5] - fontSize) * PptxBuilder.EMU_PER_POINT,
-            emuW: (item.width || fontSize * item.str.length * 0.6) * PptxBuilder.EMU_PER_POINT,
-            emuH: fontSize * 1.5 * PptxBuilder.EMU_PER_POINT,
-            fontSize,
+            emuX: Math.max(0, tx[4] * PptxBuilder.EMU_PER_POINT),
+            emuY: Math.max(0, (pageH - tx[5] - fontSize) * PptxBuilder.EMU_PER_POINT),
+            emuW: Math.max(1, (item.width || fontSize * item.str.length * 0.6) * PptxBuilder.EMU_PER_POINT),
+            emuH: Math.max(1, fontSize * 1.5 * PptxBuilder.EMU_PER_POINT),
+            fontSize: Math.max(1, fontSize),
             color: item.color || [0, 0, 0],
-            fontName: (item.fontName || 'Arial').replace(/^[A-Z]{6}\+/, ''),
+            fontName: (item.fontName || 'Arial').replace(/^[A-Z]{6}\+/, '') || 'Arial',
           });
         }
       }

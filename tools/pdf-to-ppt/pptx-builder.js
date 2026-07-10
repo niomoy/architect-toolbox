@@ -6,13 +6,20 @@
 const PptxBuilder = (() => {
   const EMU_PER_POINT = 12700; // 1 point = 12700 EMU
 
-  // XML 转义
+  // XML 转义 + 剔除非法字符
   function esc(str) {
     return String(str)
+      .replace(/[^\x09\x0A\x0D\x20-퟿-�\U00010000-\U0010FFFF]/g, '')
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
+  }
+
+  // 确保数值合法（≥0，整数）
+  function validEmu(v, min) {
+    const n = Math.max(min || 0, Math.round(v || 0));
+    return n;
   }
 
   // 颜色转换：pdf.js 颜色数组 [r, g, b] (0-1) → hex
@@ -49,7 +56,7 @@ const PptxBuilder = (() => {
       <p:spPr>
         <a:xfrm>
           <a:off x="0" y="0"/>
-          <a:ext cx="${slide.emuW}" cy="${slide.emuH}"/>
+          <a:ext cx="${validEmu(slide.emuW,1)}" cy="${validEmu(slide.emuH,1)}"/>
         </a:xfrm>
         <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
       </p:spPr>
@@ -72,8 +79,8 @@ const PptxBuilder = (() => {
       </p:blipFill>
       <p:spPr>
         <a:xfrm>
-          <a:off x="${Math.round(img.emuX)}" y="${Math.round(img.emuY)}"/>
-          <a:ext cx="${Math.round(img.emuW)}" cy="${Math.round(img.emuH)}"/>
+          <a:off x="${validEmu(img.emuX)}" y="${validEmu(img.emuY)}"/>
+          <a:ext cx="${validEmu(img.emuW,1)}" cy="${validEmu(img.emuH,1)}"/>
         </a:xfrm>
         <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
       </p:spPr>
@@ -83,18 +90,19 @@ const PptxBuilder = (() => {
 
     // 文本框
     for (const text of slide.textItems) {
-      const x = Math.round(text.emuX);
-      const y = Math.round(text.emuY);
-      const w = Math.round(text.emuW);
-      const h = Math.round(text.emuH);
+      const x = validEmu(text.emuX);
+      const y = validEmu(text.emuY);
+      const w = validEmu(text.emuW, 1);
+      const h = validEmu(text.emuH, 1);
       const fontSize = fontSizeToPptx(text.fontSize);
       const hexColor = colorToHex(text.color);
       const fontName = esc(text.fontName || 'Arial');
+      const safeText = esc(text.str);
 
       shapes += `
     <p:sp>
       <p:nvSpPr>
-        <p:cNvPr id="${shapeId}" name="Text ${shapeId}"/>
+        <p:cNvPr id="${shapeId++}" name="Text ${shapeId}"/>
         <p:cNvSpPr txBox="1"/>
         <p:nvPr/>
       </p:nvSpPr>
@@ -115,7 +123,7 @@ const PptxBuilder = (() => {
               <a:latin typeface="${fontName}"/>
               <a:ea typeface="${fontName}"/>
             </a:rPr>
-            <a:t>${esc(text.str)}</a:t>
+            <a:t>${safeText}</a:t>
           </a:r>
           <a:endParaRPr sz="${fontSize}"/>
         </a:p>
@@ -138,7 +146,7 @@ const PptxBuilder = (() => {
       <p:grpSpPr>
         <a:xfrm>
           <a:off x="0" y="0"/>
-          <a:ext cx="${slide.emuW}" cy="${slide.emuH}"/>
+          <a:ext cx="${validEmu(slide.emuW,1)}" cy="${validEmu(slide.emuH,1)}"/>
           <a:chOff x="0" y="0"/>
           <a:chExt cx="${slide.emuW}" cy="${slide.emuH}"/>
         </a:xfrm>
