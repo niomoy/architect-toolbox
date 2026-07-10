@@ -19,7 +19,24 @@ const PptxBuilder = (() => {
   // 确保数值合法（≥0，整数）
   function validEmu(v, min) {
     const n = Math.max(min || 0, Math.round(v || 0));
-    return n;
+    return isFinite(n) ? n : (min || 0);
+  }
+
+  // 字号校验 (hundredths of point, 100=1pt, max 4000pt)
+  function validFontSize(fs) {
+    const n = Math.round((fs || 12) * 100);
+    return Math.min(400000, Math.max(100, isFinite(n) ? n : 1200));
+  }
+
+  // 颜色校验
+  function validHexColor(hex) {
+    return /^[0-9a-fA-F]{6}$/.test(hex) ? hex : '000000';
+  }
+
+  // 字体名校验
+  function validFontName(name) {
+    const cleaned = String(name || '').replace(/[^a-zA-Z0-9\-_\s,]/g, '').trim();
+    return cleaned || 'Arial';
   }
 
   // 颜色转换：pdf.js 颜色数组 [r, g, b] (0-1) → hex
@@ -94,10 +111,11 @@ const PptxBuilder = (() => {
       const y = validEmu(text.emuY);
       const w = validEmu(text.emuW, 1);
       const h = validEmu(text.emuH, 1);
-      const fontSize = fontSizeToPptx(text.fontSize);
-      const hexColor = colorToHex(text.color);
-      const fontName = esc(text.fontName || 'Arial');
+      const fontSize = validFontSize(text.fontSize);
+      const hexColor = validHexColor(colorToHex(text.color));
+      const fontName = validFontName(text.fontName);
       const safeText = esc(text.str);
+      if (!safeText) continue;
 
       shapes += `
     <p:sp>
