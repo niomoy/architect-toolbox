@@ -65,3 +65,9 @@
   <link rel="stylesheet" href="../../assets/css/common.css">
   <script src="../../assets/js/common.js"></script>
   ```
+
+## Skill 管理
+
+- 所有 Skill 安装到全局目录 `C:\Users\ywj\.claude\skills\`，不随项目存储
+- 安装方式：浏览器下载 ZIP → 解压到上述目录
+- 当前已安装：ui-ux-pro-max、document-illustrator、superpowers (14个子技能)
